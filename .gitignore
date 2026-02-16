@@ -1,0 +1,8 @@
+.env
+node_modules
+yarn.lock
+yarn-error.log
+yarnrc
+yarnrc.yarnrc
+yarnrc.yarnrc
+yarnrc.yarnrc
