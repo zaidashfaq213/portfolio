@@ -1,253 +1,221 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { MessageCircle, X, Send, Bot, User } from 'lucide-react'
+import { AnimatePresence, m } from 'framer-motion'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { profile } from '@/lib/data'
 
 interface Message {
   id: string
   text: string
   sender: 'user' | 'bot'
-  timestamp: Date
 }
- 
+
+const suggestions = ['What does Zaid specialise in?', 'Is he available for freelance?', 'Which stack does he use?']
+
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([
     {
-      id: '1',
-      text: "Hi! I'm Zaid's AI Assistant. I can help you learn about Zaid's skills, experience, and projects. I can also assist with coding questions, project ideas, and IT-related topics. How can I help you today?",
+      id: 'welcome',
+      text: `Hi! I'm ${profile.firstName}'s AI assistant. Ask me about his skills, experience and projects — or anything web-development related.`,
       sender: 'bot',
-      timestamp: new Date()
-    }
+    },
   ])
-  const [inputValue, setInputValue] = useState('')
+  const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, isTyping])
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+    if (isOpen) inputRef.current?.focus()
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setIsOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen])
 
-  const handleSendMessage = async () => {
-    if (inputValue.trim() === '') return
+  const send = async (text = input) => {
+    const value = text.trim()
+    if (!value || isTyping) return
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: inputValue,
-      sender: 'user',
-      timestamp: new Date()
-    }
-
-    setMessages(prev => [...prev, userMessage])
-    const userInput = inputValue
-    setInputValue('')
+    setMessages((prev) => [...prev, { id: `${Date.now()}`, text: value, sender: 'user' }])
+    setInput('')
     setIsTyping(true)
 
     try {
-      // Call the OpenAI API endpoint
-      const response = await fetch('/api/chat', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ message: userInput }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: value }),
       })
-
-      if (!response.ok) {
-        throw new Error('Failed to get response from the server')
-      }
-
-      const data = await response.json()
-
-      const botResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        text: data.response,
-        sender: 'bot',
-        timestamp: new Date()
-      }
-
-      setMessages(prev => [...prev, botResponse])
-      setIsTyping(false)
+      if (!res.ok) throw new Error('Failed to get response from the server')
+      const data = await res.json()
+      setMessages((prev) => [...prev, { id: `${Date.now()}-b`, text: data.response, sender: 'bot' }])
     } catch (error) {
       console.error('Error calling chat API:', error)
-
-      // Fallback error message
-      const errorResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        text: "I'm sorry, I'm having trouble connecting right now. Please try again later.",
-        sender: 'bot',
-        timestamp: new Date()
-      }
-
-      setMessages(prev => [...prev, errorResponse])
+      setMessages((prev) => [
+        ...prev,
+        { id: `${Date.now()}-e`, text: "Sorry, I'm having trouble connecting right now. Please try again later.", sender: 'bot' },
+      ])
+    } finally {
       setIsTyping(false)
     }
   }
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSendMessage()
+      send()
     }
   }
 
   return (
     <>
-      {/* Enhanced Chat Button */}
-      <motion.button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-500 dark:to-blue-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center border-2 border-white dark:border-gray-800"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        initial={{ opacity: 0, scale: 0 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 1 }}
-      >
-        <MessageCircle className="w-6 h-6" />
-        <motion.div
-          className="absolute inset-0 rounded-full bg-white/20"
-          animate={{ scale: [1, 1.2, 1] }}
-          transition={{ duration: 2, repeat: Infinity }}
-        />
-      </motion.button>
+      <AnimatePresence>
+        {!isOpen && (
+          <m.button
+            key="launcher"
+            type="button"
+            onClick={() => setIsOpen(true)}
+            aria-label="Open AI assistant"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1, transition: { delay: 1.2 } }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.95 }}
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-fg py-3 pl-3 pr-5 text-sm font-medium text-ink shadow-[0_20px_50px_-15px_rgba(15,23,42,0.16)] md:bottom-8 md:right-8"
+          >
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-ink text-accent">
+              <Spark />
+            </span>
+            Ask AI
+          </m.button>
+        )}
+      </AnimatePresence>
 
-      {/* Enhanced Chat Window */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div
-            className="fixed bottom-6 right-6 z-50 w-96 h-[500px] bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden"
-            initial={{ opacity: 0, scale: 0.8, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.8, y: 20 }}
-            transition={{ duration: 0.3 }}
+          <m.div
+            role="dialog"
+            aria-label={`${profile.firstName}'s AI assistant`}
+            className="fixed bottom-4 right-4 z-50 flex h-[min(36rem,calc(100svh-2rem))] w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-line bg-ink-900/95 shadow-[0_40px_120px_-20px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:w-[24rem] md:bottom-8 md:right-8"
+            initial={{ opacity: 0, scale: 0.9, y: 20, rotateX: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            transition={{ duration: 0.4 }}
           >
-            {/* Enhanced Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-500 dark:to-blue-600 text-white p-4 flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="flex items-center gap-3">
-                <motion.div
-                  className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center"
-                  animate={{ rotate: [0, 360] }}
-                  transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                >
-                  <Bot className="w-4 h-4 text-white" />
-                </motion.div>
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-ink">
+                  <Spark />
+                </span>
                 <div>
-                  <h3 className="font-semibold">Zaid's AI Assistant</h3>
-                  <p className="text-xs opacity-90">Always here to help</p>
+                  <p className="text-sm font-medium">{profile.firstName}&apos;s AI assistant</p>
+                  <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Online
+                  </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 hover:bg-white/20 rounded-full transition-colors"
+                aria-label="Close assistant"
+                className="grid h-9 w-9 place-items-center rounded-full text-fg-muted transition-colors hover:bg-fg/5 hover:text-fg"
               >
-                <X className="w-4 h-4" />
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                  <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
               </button>
             </div>
 
-            {/* Enhanced Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 h-[350px] bg-gray-50 dark:bg-gray-900">
-              {messages.map((message) => (
-                <motion.div
-                  key={message.id}
-                  className={`flex gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                  initial={{ opacity: 0, y: 10 }}
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5" aria-live="polite">
+              {messages.map((msg) => (
+                <m.div
+                  key={msg.id}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                  className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  {message.sender === 'bot' && (
-                    <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-blue-600 dark:from-blue-400 dark:to-blue-500 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg">
-                      <Bot className="w-4 h-4 text-white" />
-                    </div>
-                  )}
-
-                  <div className={`flex flex-col ${message.sender === 'user' ? 'items-end' : 'items-start'
-                    } max-w-[85%]`}>
-                    <div
-                      className={`p-4 rounded-2xl shadow-md ${message.sender === 'user'
-                          ? 'bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-500 dark:to-blue-600 text-white rounded-tr-sm'
-                          : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-tl-sm'
-                        }`}
-                    >
-                      <div
-                        className="text-sm leading-relaxed whitespace-pre-wrap break-words"
-                        style={{
-                          wordBreak: 'break-word',
-                          overflowWrap: 'break-word',
-                        }}
-                      >
-                        {message.text}
-                      </div>
-                    </div>
-                    <p className={`text-xs mt-1 px-2 ${message.sender === 'user'
-                        ? 'text-gray-500 dark:text-gray-400'
-                        : 'text-gray-500 dark:text-gray-400'
-                      }`}>
-                      {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-
-                  {message.sender === 'user' && (
-                    <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center flex-shrink-0">
-                      <User className="w-4 h-4 text-gray-600 dark:text-gray-300" />
-                    </div>
-                  )}
-                </motion.div>
+                  <p
+                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      msg.sender === 'user'
+                        ? 'rounded-br-md bg-accent text-ink'
+                        : 'rounded-bl-md border border-line bg-ink-800 text-fg'
+                    }`}
+                  >
+                    {msg.text}
+                  </p>
+                </m.div>
               ))}
 
-              {isTyping && (
-                <motion.div
-                  className="flex gap-3 justify-start"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-blue-600 dark:from-blue-400 dark:to-blue-500 rounded-full flex items-center justify-center shadow-lg">
-                    <Bot className="w-4 h-4 text-white" />
-                  </div>
-                  <div className="bg-white dark:bg-gray-800 px-4 py-3 rounded-2xl rounded-tl-sm border border-gray-200 dark:border-gray-700 shadow-md">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                    </div>
-                  </div>
-                </motion.div>
+              {messages.length === 1 && !isTyping && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => send(s)}
+                      className="rounded-full border border-line px-3 py-1.5 text-xs text-fg-muted transition-colors hover:border-accent/50 hover:text-fg"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               )}
 
-              <div ref={messagesEndRef} />
+              {isTyping && (
+                <div className="flex w-fit gap-1 rounded-2xl rounded-bl-md border border-line bg-ink-800 px-4 py-3.5" aria-label="Assistant is typing">
+                  {[0, 1, 2].map((d) => (
+                    <m.span
+                      key={d}
+                      className="h-1.5 w-1.5 rounded-full bg-fg-muted"
+                      animate={{ opacity: [0.3, 1, 0.3] }}
+                      transition={{ duration: 1, repeat: Infinity, delay: d * 0.15 }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div ref={endRef} />
             </div>
 
-            {/* Enhanced Input */}
-            <div className="p-4 bg-white dark:bg-gray-800 border-t-2 border-gray-200 dark:border-gray-700">
-              <div className="flex gap-2">
+            <div className="border-t border-line p-3">
+              <div className="flex items-center gap-2 rounded-full border border-line bg-ink-800 p-1.5 pl-4 focus-within:border-accent/50">
                 <input
                   ref={inputRef}
-                  type="text"
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Ask about Zaid, coding help, or project ideas..."
-                  className="flex-1 px-4 py-3 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder-gray-500 dark:placeholder-gray-400 border border-gray-300 dark:border-gray-600 transition-all"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  placeholder="Ask anything…"
+                  aria-label="Message"
+                  className="flex-1 bg-transparent text-sm text-fg placeholder:text-fg-faint focus:outline-none"
                 />
-                <motion.button
-                  onClick={handleSendMessage}
-                  disabled={inputValue.trim() === '' || isTyping}
-                  className="p-3 bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-500 dark:to-blue-600 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 dark:hover:from-blue-600 dark:hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg hover:shadow-xl"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <button
+                  type="button"
+                  onClick={() => send()}
+                  disabled={!input.trim() || isTyping}
+                  aria-label="Send message"
+                  className="grid h-9 w-9 place-items-center rounded-full bg-accent text-ink transition-opacity disabled:opacity-40"
                 >
-                  <Send className="w-5 h-5" />
-                </motion.button>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+                    <path d="M3 8h10m0 0L8.5 3.5M13 8l-4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>
+  )
+}
+
+function Spark() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 0l1.8 6.2L16 8l-6.2 1.8L8 16l-1.8-6.2L0 8l6.2-1.8L8 0z" />
+    </svg>
   )
 }

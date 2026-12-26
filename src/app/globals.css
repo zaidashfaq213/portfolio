@@ -2,59 +2,142 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
-}
-
-body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
-}
-
 @layer base {
+  :root {
+    color-scheme: light;
+    --ink: 255 255 255;
+    --ink-900: 248 249 252;
+    --ink-800: 241 243 248;
+    --ink-700: 230 233 241;
+    --fg: 15 23 42;
+    --fg-muted: 71 85 105;
+    --fg-faint: 148 163 184;
+    --accent: 79 70 229;
+    --accent-2: 249 115 82;
+  }
+
+  /* Dark scope — used for device mockups, portrait caption and CTA band */
+  .theme-dark {
+    color-scheme: dark;
+    --ink: 9 10 14;
+    --ink-900: 14 16 21;
+    --ink-800: 20 23 30;
+    --ink-700: 29 32 41;
+    --fg: 237 238 243;
+    --fg-muted: 156 161 178;
+    --fg-faint: 98 104 122;
+    --accent: 165 160 255;
+    --accent-2: 255 140 110;
+    color: rgb(var(--fg));
+  }
+
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
-  
+
   body {
-    @apply bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300;
+    @apply bg-ink text-fg font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-accent text-white;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-ink;
+  }
+
+  section[id] {
+    scroll-margin-top: 5rem;
   }
 }
 
 @layer components {
-  .glass {
-    @apply bg-white/10 dark:bg-black/10 backdrop-blur-md border border-white/20 dark:border-white/10;
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted;
   }
-  
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary-600 to-primary-400 bg-clip-text text-transparent;
+  .eyebrow::before {
+    content: '';
+    @apply h-1.5 w-1.5 rounded-full bg-gradient-to-br from-accent to-accent-2;
   }
-  
-  .card-hover {
-    @apply transition-all duration-300 hover:scale-105 hover:shadow-xl;
+
+  .display {
+    @apply font-sans font-semibold tracking-tightest leading-[0.92];
+  }
+
+  .serif-accent {
+    @apply font-serif font-normal italic tracking-normal;
+  }
+
+  .hairline {
+    @apply border-line;
+  }
+
+  /* NOTE: no backdrop-blur here — it forced a recomposite over the fixed
+     background on every scroll frame for each card, which was the main cause
+     of scroll jank. A near-opaque background looks identical and is cheap. */
+  .panel {
+    @apply rounded-3xl border border-line bg-ink/95 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_20px_50px_-30px_rgba(15,23,42,0.18)];
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium transition-colors duration-300;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-r from-accent to-violet-600 text-white shadow-[0_12px_30px_-12px_rgb(var(--accent)/0.7),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-14px_rgb(var(--accent)/0.8),inset_0_1px_0_rgba(255,255,255,0.25)];
+  }
+  .btn-ghost {
+    @apply btn border border-fg/10 bg-white text-fg shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 hover:border-accent/30 hover:text-accent;
+  }
+
+  .field {
+    @apply w-full rounded-2xl border border-line bg-ink px-4 py-3.5 text-sm text-fg placeholder:text-fg-faint transition-colors focus:border-accent/60 focus:outline-none focus:ring-4 focus:ring-accent/10;
   }
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
+@layer utilities {
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+  .perspective {
+    perspective: 1200px;
+  }
+  .backface-hidden {
+    backface-visibility: hidden;
+  }
+  .noise {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  }
+  .grid-floor {
+    background-image:
+      linear-gradient(to right, rgb(var(--fg) / 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--fg) / 0.06) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .text-gradient {
+    background: linear-gradient(100deg, rgb(var(--accent)) 10%, #8b5cf6 50%, rgb(var(--accent-2)) 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .mask-fade-x {
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  }
 }
 
-.animate-float {
-  animation: float 6s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

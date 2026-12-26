@@ -155,7 +155,7 @@ export async function POST(request: Request) {
             <p class="footer-text">
                 Sent from <span class="brand">Zaid Crafts</span> Portfolio • Built with Next.js & Tailwind CSS
             </p>
-            <p class="footer-text">© ${new Date().getFullYear()} Zaid Ashaq. All rights reserved.</p>
+            <p class="footer-text">© ${new Date().getFullYear()} Zaid Ashfaq. All rights reserved.</p>
         </div>
     </div>
 </body>
